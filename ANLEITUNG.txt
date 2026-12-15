@@ -1,0 +1,123 @@
+AUTOPOST – ANLEITUNG
+Instagram-Reels und YouTube-Shorts posten sich selbst, kostenlos, ohne laufenden PC.
+Stand: 15.12.2026
+
+======================================================================
+A) ALLTAG: NEUER CLIP
+======================================================================
+1. Zwei Dateien mit gleichem Namen in Google Drive legen:
+     AutoPost / <Kanal> / freigegeben
+       F54.mp4
+       F54.txt
+2. So sieht die Textdatei aus:
+     TITEL: Titel für YouTube (höchstens 92 Zeichen)
+     Ab hier die Caption für Instagram und YouTube.
+     #hashtags
+   „#shorts“ kommt automatisch an den YouTube-Titel.
+3. Fester Tag gewünscht? Datum vorne in beide Dateinamen:
+     2026-12-31_F55.mp4 und 2026-12-31_F55.txt
+   Ohne Datum kommt die Reihe nach Alphabet dran, ein Clip pro Tag.
+
+Was dann von allein passiert:
+  Bremsbereit    Mo–Fr 18:00, Sa/So 10:00
+  Amtsdeutsch    12:15
+  Wendepunkt     19:30
+  Ausgerechnet   21:00
+  - Post auf Instagram und YouTube, als KI-Inhalt gekennzeichnet
+  - Clip und Text wandern nach „hochgeladen“
+  - Eintrag in log/log.csv auf GitHub
+  - Instagram-Zugang wird laufend verlängert
+
+Was du noch tun musst:
+  - Clips und Texte in den Ordner legen
+  - TikTok und Pinterest: nicht enthalten
+  - Erster Kommentar (Bremsbereit „A, B oder C?“): nicht enthalten
+
+Gut zu wissen:
+  - GitHub startet manchmal ein paar Minuten zu spät, selten fällt ein Lauf
+    aus. Ein zweiter Lauf holt das nach.
+  - Instagram holt das Video über einen Link ab. Der Clip ist dafür ein paar
+    Minuten per Link abrufbar, danach wird die Freigabe entfernt.
+  - Denselben Clip nie zusätzlich in Metricool für Instagram/YouTube
+    einplanen. Sonst geht er doppelt raus.
+
+======================================================================
+B) EINRICHTUNG (einmalig)
+======================================================================
+Passwörter, Tokens und Schlüssel nie in einen Chat kopieren.
+Menünamen bei Meta und Google können leicht abweichen.
+
+SCHRITT 1 – GitHub-Ablage
+ 1. github.com/new öffnen
+ 2. Repository name: autopost
+ 3. „Private“ wählen, sonst nichts ankreuzen
+ 4. „Create repository“
+ 5. Claude Bescheid geben, Claude lädt das Programm hoch
+
+SCHRITT 2 – Google (YouTube und Drive)
+ 1. console.cloud.google.com → oben Projektauswahl → „Neues Projekt“ → AutoPost
+    (nicht „JB Buero“ nehmen, damit dort nichts verstellt wird)
+ 2. „APIs & Dienste“ → „Bibliothek“: „YouTube Data API v3“ aktivieren,
+    danach „Google Drive API“ aktivieren
+ 3. „Google Auth Platform“ → „Jetzt starten“: App-Name AutoPost, deine Mail,
+    Zielgruppe „Extern“, fertigstellen
+ 4. „Zielgruppe“ → „App veröffentlichen“ → bestätigen
+    WICHTIG: Steht dort „Test“, läuft die Anmeldung nach 7 Tagen ab.
+ 5. „Clients“ → „Client erstellen“ → Typ „Desktop-App“ → „Erstellen“
+ 6. „JSON herunterladen“, Datei in den Ordner AutoPost auf dem PC legen
+
+SCHRITT 3 – Meta (Instagram)
+ 1. Bei facebook.com anmelden und prüfen, ob das Konto normal funktioniert
+ 2. developers.facebook.com → „Los geht's“ → als Entwickler registrieren
+ 3. „Meine Apps“ → „App erstellen“ → Name AutoPost
+ 4. Anwendungsfall „Nachrichten und Inhalte auf Instagram verwalten“ wählen
+    → App erstellen
+ 5. „Anwendungsfälle“ → „Anpassen“ → „API-Einrichtung mit Instagram Login“
+ 6. Unter Berechtigungen müssen dabei sein:
+       instagram_business_basic
+       instagram_business_content_publish
+ 7. „App-Rollen“ → „Rollen“ → „Personen hinzufügen“ → „Instagram-Tester“:
+       bremsbereittv, amtsdeutschtv, wendepunkt_tv, ausgerechnettv
+ 8. Je Konto auf instagram.com anmelden → Einstellungen → „Apps und Websites“
+    → „Testereinladungen“ → annehmen
+ 9. Zurück zu Punkt 5: „Zugriffstoken generieren“ → „Konto hinzufügen“ →
+    „Token generieren“. Jeden Token in den Passwort-Manager legen, er wird nur
+    einmal gezeigt.
+ Eine App-Prüfung bei Meta ist für eigene Konten nicht nötig.
+
+SCHRITT 4 – Alles verbinden
+ 1. Im Ordner AutoPost oben in die Adresszeile „cmd“ tippen, Enter
+ 2. python einrichten.py
+ 3. Den Anweisungen folgen: 1x Drive, 4x YouTube-Kanal wählen, 4x Token einfügen
+    Kommt „Google hat diese App nicht überprüft“: „Erweitert“ → „AutoPost
+    öffnen“. Das ist deine eigene App. Alle Häkchen setzen.
+ 4. Am Ende liegt ein langer Text in der Zwischenablage
+ 5. GitHub → autopost → Settings → Secrets and variables → Actions →
+    „New repository secret“ → Name AUTOPOST_GEHEIM → einfügen → Add secret
+ 6. Die client_secret-Datei in den Passwort-Manager legen und im Ordner löschen
+
+SCHRITT 5 – Testen (postet nichts öffentlich)
+ 1. GitHub → autopost → Actions → AutoPost → „Run workflow“ → modus: pruefen
+    Grüner Haken = alle Konten verbunden, Drive-Ordner angelegt
+ 2. Einen Clip in AutoPost/Ausgerechnet/freigegeben legen
+ 3. „Run workflow“ → modus: youtube_test, kanal: Ausgerechnet
+    Lädt ein nicht gelistetes Testvideo hoch und prüft, ob YouTube es sperrt.
+    Danach das Testvideo in YouTube Studio löschen.
+ 4. Am nächsten Tag unter Actions nachsehen, ob Läufe mit „Scheduled“ da sind.
+    Fehlen sie, Claude Bescheid geben: Es gibt Berichte, dass GitHub
+    Zeitpläne in privaten Gratis-Ablagen nicht startet.
+
+======================================================================
+C) WENN ETWAS NICHT KLAPPT
+======================================================================
+GitHub schickt bei Fehlern eine Mail. Der Grund steht unter Actions im roten Lauf.
+
+  „kein Clip für heute“           Ordner „freigegeben“ ist leer
+  „fehlt die Textdatei“           .txt mit gleichem Namen dazulegen
+  „Google-Anmeldung abgelaufen“   Schritt 2 Punkt 4 prüfen, Schritt 4 wiederholen
+  „Instagram-Token …“             neuen Token erzeugen, Schritt 4 wiederholen
+  „UNKLAR“                        nachsehen, ob der Post online ist. Das Programm
+                                  versucht es absichtlich nicht nochmal.
+
+Kanal pausieren: in kanaele.json das Datum bei „start“ in die Zukunft setzen.
+Uhrzeit ändern: in kanaele.json UND in .github/workflows/autopost.yml.

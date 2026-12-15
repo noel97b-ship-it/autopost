@@ -1,0 +1,48 @@
+name: AutoPost
+on:
+  schedule:
+    # Start je 8 Min. vor dem Termin, dazu ein zweiter Lauf als Absicherung
+    - { cron: "7 12 * * *", timezone: "Europe/Berlin" }      # Amtsdeutsch 12:15
+    - { cron: "5 13 * * *", timezone: "Europe/Berlin" }
+    - { cron: "52 17 * * 1-5", timezone: "Europe/Berlin" }   # Bremsbereit Mo-Fr 18:00
+    - { cron: "50 18 * * 1-5", timezone: "Europe/Berlin" }
+    - { cron: "52 9 * * 0,6", timezone: "Europe/Berlin" }    # Bremsbereit Sa/So 10:00
+    - { cron: "50 10 * * 0,6", timezone: "Europe/Berlin" }
+    - { cron: "22 19 * * *", timezone: "Europe/Berlin" }     # Wendepunkt 19:30
+    - { cron: "20 20 * * *", timezone: "Europe/Berlin" }
+    - { cron: "52 20 * * *", timezone: "Europe/Berlin" }     # Ausgerechnet 21:00
+    - { cron: "50 21 * * *", timezone: "Europe/Berlin" }
+  workflow_dispatch:
+    inputs:
+      modus:
+        description: Was soll laufen?
+        type: choice
+        options: [pruefen, youtube_test, posten]
+        default: pruefen
+      kanal:
+        description: Nur ein Kanal (leer = alle)
+        type: choice
+        options: ["", Bremsbereit, Amtsdeutsch, Wendepunkt, Ausgerechnet]
+        default: ""
+permissions:
+  contents: write
+concurrency:
+  group: autopost
+  cancel-in-progress: false
+jobs:
+  autopost:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+      - run: |
+          git config user.name "AutoPost"
+          git config user.email "autopost@users.noreply.github.com"
+          pip install --quiet requests cryptography tzdata
+      - run: python autopost.py "$MODUS" "$KANAL"
+        env:
+          AUTOPOST_GEHEIM: ${{ secrets.AUTOPOST_GEHEIM }}
+          MODUS: ${{ inputs.modus || 'posten' }}
+          KANAL: ${{ inputs.kanal }}
