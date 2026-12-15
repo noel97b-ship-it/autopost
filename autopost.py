@@ -3,19 +3,18 @@ auf Instagram (Reel) und YouTube (Short). Läuft in GitHub Actions.
 
 Modi:  posten | pruefen | youtube_test
 """
-import base64, csv, datetime as dt, hashlib, json, os, re, subprocess, sys, time
+import base64, csv, datetime as dt, json, os, re, subprocess, sys, time
 from zoneinfo import ZoneInfo
 
 import requests
-from cryptography.fernet import Fernet, InvalidToken
 
 BERLIN = ZoneInfo("Europe/Berlin")
 HIER = os.path.dirname(os.path.abspath(__file__))
 STAND = os.path.join(HIER, "log", "stand.json")
 LOGCSV = os.path.join(HIER, "log", "log.csv")
-TOKENS = os.path.join(HIER, "log", "tokens.enc")
 
-IG = os.environ.get("IG_BASIS", "https://graph.instagram.com")
+IG = os.environ.get("IG_BASIS", "https://graph.facebook.com")
+IG_UPLOAD = os.environ.get("IG_UPLOAD_BASIS", "https://rupload.facebook.com")
 IG_VERSION = "v25.0"
 GOOGLE = os.environ.get("GOOGLE_BASIS", "https://www.googleapis.com")
 OAUTH = os.environ.get("OAUTH_URL", "https://oauth2.googleapis.com/token")
@@ -122,8 +121,7 @@ def lade_geheim():
         g = json.loads(base64.b64decode(roh))
     except ValueError:
         raise Fehler("AUTOPOST_GEHEIM ist beschädigt. Bitte einrichten.py neu ausführen.")
-    for w in [g["client_secret"], g["schluessel"], g["drive"],
-              *g["youtube"].values(), *g["instagram"].values()]:
+    for w in [g["client_secret"], g["drive"], g["instagram"], *g["youtube"].values()]:
         maskiere(w)
     return g
 
@@ -145,57 +143,6 @@ def google_token(g, refresh):
         raise
     maskiere(t)
     return t
-
-
-class IGTokens:
-    """Instagram-Tokens gelten 60 Tage. Sie werden wöchentlich verlängert und
-    verschlüsselt in log/tokens.enc abgelegt."""
-
-    def __init__(self, g):
-        self.g, self.f = g, Fernet(g["schluessel"].encode())
-        self.d = {}
-        if os.path.exists(TOKENS):
-            try:
-                with open(TOKENS, "rb") as f:
-                    self.d = json.loads(self.f.decrypt(f.read()))
-            except (InvalidToken, ValueError):
-                self.d = {}   # neuer Schlüssel nach erneuter Einrichtung
-
-    def hole(self, name):
-        start = self.g["instagram"].get(name)
-        if not start:
-            raise Fehler(f"Kein Instagram-Token für {name} hinterlegt.")
-        abdruck = hashlib.sha256(start.encode()).hexdigest()
-        e = self.d.get(name)
-        if not e or e["abdruck"] != abdruck:
-            e = self.d[name] = {"abdruck": abdruck, "token": start, "stand": time.time()}
-            self.speichern()
-        maskiere(e["token"])
-        return e["token"]
-
-    def verlaengern(self, name):
-        self.hole(name)
-        e = self.d[name]
-        alter = (time.time() - e["stand"]) / 86400
-        if alter < 7:
-            return
-        try:
-            r = anfrage("GET", f"{IG}/refresh_access_token",
-                        params={"grant_type": "ig_refresh_token", "access_token": e["token"]}).json()
-        except Fehler as x:
-            if alter > 30:
-                raise Fehler(f"Instagram-Token von {name} lässt sich seit {int(alter)} Tagen nicht "
-                             f"verlängern und läuft nach 60 Tagen ab: {x}")
-            print(f"Token {name} heute nicht verlängert, neuer Versuch beim nächsten Lauf: {x}")
-            return
-        maskiere(r["access_token"])
-        e.update(token=r["access_token"], stand=time.time())
-        self.speichern()
-        print(f"Instagram-Token {name} verlängert.")
-
-    def speichern(self):
-        with open(TOKENS, "wb") as f:
-            f.write(self.f.encrypt(json.dumps(self.d).encode()))
 
 
 # ---------- Google Drive ----------
@@ -288,40 +235,71 @@ def lies_text(roh):
 
 
 # ---------- Instagram ----------
-def ig_konto(token, erwartet):
-    r = anfrage("GET", f"{IG}/{IG_VERSION}/me",
-                params={"fields": "user_id,username", "access_token": token}).json()
-    if r["username"].lower() != erwartet.lower():
-        raise Fehler(f"Instagram-Token gehört zu @{r['username']}, erwartet ist @{erwartet}.")
-    return r["user_id"]
+def ig_konto(token, kanal):
+    """Prüft, dass die hinterlegte Konto-ID wirklich zum richtigen Instagram-Konto gehört."""
+    if not kanal.get("instagram_id"):
+        raise Fehler(f"In kanaele.json fehlt die instagram_id von {kanal['name']}.")
+    r = anfrage("GET", f"{IG}/{IG_VERSION}/{kanal['instagram_id']}",
+                params={"fields": "username"}, headers=ig_kopf(token)).json()
+    if r["username"].lower() != kanal["instagram"].lower():
+        raise Fehler(f"Die instagram_id gehört zu @{r['username']}, erwartet ist @{kanal['instagram']}.")
+    return kanal["instagram_id"]
+
+
+def ig_kopf(token):
+    return {"Authorization": f"Bearer {token}"}
 
 
 def ig_vorbereiten(token, uid, drive, clip, text, ki):
     if int(clip.get("size", 0)) > MAX_IG_MB * 1024 * 1024:
         raise Fehler(f"Clip ist größer als {MAX_IG_MB} MB.")
+    daten = {"media_type": "REELS", "caption": text, "share_to_feed": "true"}
+    if ki:
+        daten["is_ai_generated"] = "true"
+    try:
+        return ig_direkt(token, uid, drive, clip, daten)
+    except Fehler as e:
+        print(f"Direkter Upload ging nicht ({e}). Ich versuche es über einen kurzen Link.")
+    return ig_per_link(token, uid, drive, clip, daten)
+
+
+def ig_direkt(token, uid, drive, clip, daten):
+    """Lädt das Video direkt zu Meta hoch, ohne Link-Freigabe."""
+    video = drive.lies(clip["id"])
+    cid = anfrage("POST", f"{IG}/{IG_VERSION}/{uid}/media", headers=ig_kopf(token),
+                  data={**daten, "upload_type": "resumable"}).json()["id"]
+    r = anfrage("POST", f"{IG_UPLOAD}/ig-api-upload/{IG_VERSION}/{cid}", data=video, timeout=900,
+                headers={"Authorization": f"OAuth {token}", "offset": "0", "file_size": str(len(video))})
+    if not r.json().get("success"):
+        raise Fehler(f"Upload abgelehnt: {r.text[:200]}")
+    return ig_warten(token, cid)
+
+
+def ig_per_link(token, uid, drive, clip, daten):
+    """Ersatzweg: Meta holt das Video über einen kurz freigegebenen Drive-Link ab."""
     pid = drive.freigeben(clip["id"])
     try:
-        daten = {"media_type": "REELS", "caption": text, "share_to_feed": "true",
-                 "video_url": "https://drive.usercontent.google.com/download?id="
-                              f"{clip['id']}&export=download&confirm=t",
-                 "access_token": token}
-        if ki:
-            daten["is_ai_generated"] = "true"
-        cid = anfrage("POST", f"{IG}/{IG_VERSION}/{uid}/media", data=daten).json()["id"]
-        for _ in range(30):
-            time.sleep(POLL)
-            s = anfrage("GET", f"{IG}/{IG_VERSION}/{cid}",
-                        params={"fields": "status_code,status", "access_token": token}).json()
-            if s["status_code"] == "FINISHED":
-                return cid
-            if s["status_code"] in ("ERROR", "EXPIRED"):
-                raise Fehler(f"Instagram konnte das Video nicht verarbeiten: {s.get('status', '')}")
-        raise Fehler("Instagram war nach 10 Minuten noch nicht fertig mit dem Video.")
+        link = f"https://drive.usercontent.google.com/download?id={clip['id']}&export=download&confirm=t"
+        cid = anfrage("POST", f"{IG}/{IG_VERSION}/{uid}/media", headers=ig_kopf(token),
+                      data={**daten, "video_url": link}).json()["id"]
+        return ig_warten(token, cid)
     finally:
         try:
             drive.sperren(clip["id"], pid)
         except Fehler as e:
             print(f"::warning::Link-Freigabe von {clip['name']} bitte selbst entfernen: {e}")
+
+
+def ig_warten(token, cid):
+    for _ in range(30):
+        time.sleep(POLL)
+        s = anfrage("GET", f"{IG}/{IG_VERSION}/{cid}", headers=ig_kopf(token),
+                    params={"fields": "status_code,status"}).json()
+        if s["status_code"] == "FINISHED":
+            return cid
+        if s["status_code"] in ("ERROR", "EXPIRED"):
+            raise Fehler(f"Instagram konnte das Video nicht verarbeiten: {s.get('status', '')}")
+    raise Fehler("Instagram war nach 10 Minuten noch nicht fertig mit dem Video.")
 
 
 def einmalig(methode, url, **kw):
@@ -339,7 +317,7 @@ def einmalig(methode, url, **kw):
 
 def ig_veroeffentlichen(token, uid, cid):
     return einmalig("POST", f"{IG}/{IG_VERSION}/{uid}/media_publish",
-                    data={"creation_id": cid, "access_token": token}, timeout=120).json()["id"]
+                    headers=ig_kopf(token), data={"creation_id": cid}, timeout=120).json()["id"]
 
 
 # ---------- YouTube ----------
@@ -392,7 +370,7 @@ def warte_bis(t):
         time.sleep(rest)
 
 
-def poste_kanal(kanal, g, igt, drive, wurzel, stand):
+def poste_kanal(kanal, g, drive, wurzel, stand):
     t = jetzt()
     name, tag = kanal["name"], t.date().isoformat()
     eintrag = stand.get(f"{name}|{tag}")
@@ -467,8 +445,8 @@ def poste_kanal(kanal, g, igt, drive, wurzel, stand):
         sichern(f"{name}: {plattform} {p['status']}")
 
     def ig_vor():
-        token = igt.hole(kanal["instagram"])
-        uid = ig_konto(token, kanal["instagram"])
+        token = g["instagram"]
+        uid = ig_konto(token, kanal)
         return token, uid, ig_vorbereiten(token, uid, drive, clip, text, kanal.get("ki_inhalt"))
 
     def yt_vor():
@@ -507,7 +485,7 @@ def aufraeumen(kanal, drive, wurzel, stand, e, frei=None, weg=None):
         print(f"::warning::{e['datei']} konnte nicht verschoben werden: {x}")
 
 
-def pruefen(kanaele, g, igt, drive, wurzel):
+def pruefen(kanaele, g, drive, wurzel):
     gut = True
     for k in kanaele:
         basis = drive.ordner(k["name"], wurzel)
@@ -519,7 +497,7 @@ def pruefen(kanaele, g, igt, drive, wurzel):
         ohne = [c for c in clips if c[:-4].lower() + ".txt" not in namen]
         zeile = [f"{len(clips)} Clips bereit"] + ([f"Text fehlt: {', '.join(ohne)}"] if ohne else [])
         for was, test in (
-            ("Instagram", lambda: ig_konto(igt.hole(k["instagram"]), k["instagram"])),
+            ("Instagram", lambda: ig_konto(g["instagram"], k)),
             ("YouTube", lambda: yt_kanal(google_token(g, g["youtube"][k["name"]]), k["youtube"]))):
             try:
                 test()
@@ -559,18 +537,10 @@ def main(modus="posten", nur=""):
     if modus == "youtube_test" and len(kanaele) != 1:
         raise Fehler("Für den YouTube-Test bitte genau einen Kanal auswählen.")
     g = lade_geheim()
-    igt = IGTokens(g)
     stand = lade(STAND, {})
     gut = True
 
     if modus == "posten":
-        for k in cfg["kanaele"]:
-            try:
-                igt.verlaengern(k["instagram"])
-            except Fehler as e:
-                gut = False
-                melde_fehler(str(e))
-        sichern("Instagram-Tokens verlängert")
         kanaele = [k for k in kanaele if faellig(k, jetzt())]
         if not kanaele:
             print("Gerade ist nichts fällig.")
@@ -579,15 +549,13 @@ def main(modus="posten", nur=""):
     drive = Drive(google_token(g, g["drive"]))
     wurzel = drive.ordner(cfg["ordner"], "root")
     if modus == "pruefen":
-        gut = pruefen(kanaele, g, igt, drive, wurzel)
-        sichern("Tokens gespeichert")
-        return gut
+        return pruefen(kanaele, g, drive, wurzel)
     if modus == "youtube_test":
         return youtube_test(kanaele[0], g, drive, wurzel)
 
     for k in sorted(kanaele, key=lambda k: termin(k, jetzt().date())):
         try:
-            gut = poste_kanal(k, g, igt, drive, wurzel, stand) and gut
+            gut = poste_kanal(k, g, drive, wurzel, stand) and gut
         except Fehler as e:
             gut = False
             melde_fehler(f"{k['name']}: {e}")

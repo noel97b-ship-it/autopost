@@ -26,7 +26,6 @@ Was dann von allein passiert:
   - Post auf Instagram und YouTube, als KI-Inhalt gekennzeichnet
   - Clip und Text wandern nach „hochgeladen“
   - Eintrag in log/log.csv auf GitHub
-  - Instagram-Zugang wird laufend verlängert
 
 Was du noch tun musst:
   - Clips und Texte in den Ordner legen
@@ -36,8 +35,8 @@ Was du noch tun musst:
 Gut zu wissen:
   - GitHub startet manchmal ein paar Minuten zu spät, selten fällt ein Lauf
     aus. Ein zweiter Lauf holt das nach.
-  - Instagram holt das Video über einen Link ab. Der Clip ist dafür ein paar
-    Minuten per Link abrufbar, danach wird die Freigabe entfernt.
+  - Videos gehen direkt zu Instagram. Nur wenn das nicht klappt, ist der Clip
+    ein paar Minuten per Link abrufbar, danach wird die Freigabe entfernt.
   - Denselben Clip nie zusätzlich in Metricool für Instagram/YouTube
     einplanen. Sonst geht er doppelt raus.
 
@@ -67,28 +66,23 @@ SCHRITT 2 – Google (YouTube und Drive)
  6. „JSON herunterladen“, Datei in den Ordner AutoPost auf dem PC legen
 
 SCHRITT 3 – Meta (Instagram)
- 1. Bei facebook.com anmelden und prüfen, ob das Konto normal funktioniert
- 2. developers.facebook.com → „Los geht's“ → als Entwickler registrieren
- 3. „Meine Apps“ → „App erstellen“ → Name AutoPost
- 4. Anwendungsfall „Nachrichten und Inhalte auf Instagram verwalten“ wählen
-    → App erstellen
- 5. „Anwendungsfälle“ → „Anpassen“ → „API-Einrichtung mit Instagram Login“
- 6. Unter Berechtigungen müssen dabei sein:
-       instagram_business_basic
-       instagram_business_content_publish
- 7. „App-Rollen“ → „Rollen“ → „Personen hinzufügen“ → „Instagram-Tester“:
-       bremsbereittv, amtsdeutschtv, wendepunkt_tv, ausgerechnettv
- 8. Je Konto auf instagram.com anmelden → Einstellungen → „Apps und Websites“
-    → „Testereinladungen“ → annehmen
- 9. Zurück zu Punkt 5: „Zugriffstoken generieren“ → „Konto hinzufügen“ →
-    „Token generieren“. Jeden Token in den Passwort-Manager legen, er wird nur
-    einmal gezeigt.
+ 1. developers.facebook.com → App „AutoPost“ mit Anwendungsfall „Messaging und
+    Content auf Instagram verwalten“, verknüpft mit einem Business-Portfolio
+ 2. business.facebook.com → Einstellungen → Konten → Instagram-Konten →
+    „Hinzufügen“: alle vier Konten anmelden
+ 3. Einstellungen → Nutzer → Systemnutzer: Nutzer „AutoPost“ anlegen und ihm
+    die App und die vier Instagram-Konten zuweisen
+ 4. „Token generieren“ → App AutoPost → Ablauf „Nie“ → nur diese Rechte:
+       instagram_basic
+       instagram_content_publish
+    Den Token in den Passwort-Manager legen, er wird nur einmal gezeigt.
+ 5. Die ID jedes Instagram-Kontos steht in kanaele.json bei „instagram_id“
  Eine App-Prüfung bei Meta ist für eigene Konten nicht nötig.
 
 SCHRITT 4 – Alles verbinden
  1. Im Ordner AutoPost oben in die Adresszeile „cmd“ tippen, Enter
  2. python einrichten.py
- 3. Den Anweisungen folgen: 1x Drive, 4x YouTube-Kanal wählen, 4x Token einfügen
+ 3. Den Anweisungen folgen: 1x Drive, 4x YouTube-Kanal wählen, 1x Meta-Token einfügen
     Kommt „Google hat diese App nicht überprüft“: „Erweitert“ → „AutoPost
     öffnen“. Das ist deine eigene App. Alle Häkchen setzen.
  4. Am Ende liegt ein langer Text in der Zwischenablage
@@ -115,7 +109,7 @@ GitHub schickt bei Fehlern eine Mail. Der Grund steht unter Actions im roten Lau
   „kein Clip für heute“           Ordner „freigegeben“ ist leer
   „fehlt die Textdatei“           .txt mit gleichem Namen dazulegen
   „Google-Anmeldung abgelaufen“   Schritt 2 Punkt 4 prüfen, Schritt 4 wiederholen
-  „Instagram-Token …“             neuen Token erzeugen, Schritt 4 wiederholen
+  Instagram meldet „access token“ Meta-Token neu erzeugen, Schritt 4 wiederholen
   „UNKLAR“                        nachsehen, ob der Post online ist. Das Programm
                                   versucht es absichtlich nicht nochmal.
 

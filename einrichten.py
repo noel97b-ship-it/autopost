@@ -84,8 +84,7 @@ def main():
         sys.exit("Falscher Typ: In der Google Cloud bitte „Desktop-App“ wählen.")
 
     g = {"client_id": client["client_id"], "client_secret": client["client_secret"],
-         "schluessel": base64.urlsafe_b64encode(secrets.token_bytes(32)).decode(),
-         "youtube": {}, "instagram": {}}
+         "youtube": {}}
 
     def drive():
         input("Enter drücken, dann im Browser das Google-Konto wählen, in dem dein Drive liegt.")
@@ -106,16 +105,15 @@ def main():
             return t["refresh_token"]
         g["youtube"][k["name"]] = wiederhole(f"YouTube: {k['name']}", yt)
 
-    for k in kanaele:
-        def ig():
-            t = getpass.getpass(f"Token für @{k['instagram']} einfügen (bleibt unsichtbar) + Enter: ").strip()
-            r = hole("https://graph.instagram.com/v25.0/me?" + urllib.parse.urlencode(
-                {"fields": "user_id,username", "access_token": t}))
+    def ig():
+        t = getpass.getpass("Meta-Zugriffstoken einfügen (bleibt unsichtbar) + Enter: ").strip()
+        for k in kanaele:
+            r = hole(f"https://graph.facebook.com/v25.0/{k['instagram_id']}?fields=username", token=t)
             if r["username"].lower() != k["instagram"].lower():
-                raise RuntimeError(f"Dieser Token gehört zu @{r['username']}.")
-            print("Passt.")
-            return t
-        g["instagram"][k["instagram"]] = wiederhole(f"Instagram: @{k['instagram']}", ig)
+                raise RuntimeError(f"Die ID von {k['name']} gehört zu @{r['username']}.")
+            print(f"@{r['username']} passt.")
+        return t
+    g["instagram"] = wiederhole("Instagram (ein Token für alle vier Konten)", ig)
 
     text = base64.b64encode(json.dumps(g).encode()).decode()
     try:

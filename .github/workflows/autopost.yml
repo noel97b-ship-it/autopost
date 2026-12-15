@@ -40,7 +40,7 @@ jobs:
       - run: |
           git config user.name "AutoPost"
           git config user.email "autopost@users.noreply.github.com"
-          pip install --quiet requests cryptography tzdata
+          pip install --quiet requests tzdata
       - run: python autopost.py "$MODUS" "$KANAL"
         env:
           AUTOPOST_GEHEIM: ${{ secrets.AUTOPOST_GEHEIM }}
