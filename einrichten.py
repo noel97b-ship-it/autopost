@@ -61,6 +61,15 @@ def google_login(client, scope):
     return t
 
 
+def notiz(text):
+    """Fortschritt ohne Geheimnisse, damit Claude bei Problemen helfen kann."""
+    try:
+        with open(os.path.join(HIER, "status.txt"), "a", encoding="utf-8") as f:
+            f.write(text + "\n")
+    except OSError:
+        pass
+
+
 ZWISCHEN = os.path.join(HIER, "geheim_zwischenstand.json")
 
 
@@ -73,9 +82,13 @@ def merken(g):
 def wiederhole(titel, tu):
     while True:
         print(f"\n=== {titel} ===")
+        notiz(f"beginnt: {titel}")
         try:
-            return tu()
+            ergebnis = tu()
+            notiz(f"fertig: {titel}")
+            return ergebnis
         except (RuntimeError, OSError, KeyError) as e:
+            notiz(f"FEHLER bei {titel}: {type(e).__name__}: {e}")
             print(f"Hat nicht geklappt: {e}")
             if input("Nochmal versuchen? (j/n) ").strip().lower() != "j":
                 sys.exit("Abgebrochen. Beim nächsten Start geht es hier weiter.")
@@ -99,6 +112,7 @@ def main():
     with open(os.path.join(HIER, "kanaele.json"), encoding="utf-8") as f:
         kanaele = json.load(f)["kanaele"]
     client = finde_client()
+    notiz(f"Google-Datei gefunden: {bool(client)}")
     if not client:
         sys.exit("Die Datei client_secret….json von Google fehlt. Sie muss in „Downloads“ oder in diesem Ordner liegen.")
 
@@ -163,6 +177,7 @@ def main():
                 f.write(text)
             print("\nDer Text steht in geheim.txt in diesem Ordner. Nach dem Einfügen löschen.")
         else:
+            notiz("Text kopiert")
             print(f"\nFERTIG. Der Text ({len(text)} Zeichen) ist kopiert.")
         print("Jetzt bei GitHub: Name AUTOPOST_GEHEIM, bei Secret Strg+V, dann Add secret.")
         print("Nie in einen Chat kopieren.")
@@ -173,4 +188,8 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except Exception as e:
+        notiz(f"ABSTURZ: {type(e).__name__}: {e}")
+        raise
