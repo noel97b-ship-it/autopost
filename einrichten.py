@@ -108,12 +108,15 @@ def main():
     def ig():
         t = getpass.getpass("Meta-Zugriffstoken einfügen (bleibt unsichtbar) + Enter: ").strip()
         for k in kanaele:
+            if not k["instagram_id"]:
+                print(f"{k['name']}: noch nicht mit Meta verbunden, wird übersprungen.")
+                continue
             r = hole(f"https://graph.facebook.com/v25.0/{k['instagram_id']}?fields=username", token=t)
             if r["username"].lower() != k["instagram"].lower():
                 raise RuntimeError(f"Die ID von {k['name']} gehört zu @{r['username']}.")
             print(f"@{r['username']} passt.")
         return t
-    g["instagram"] = wiederhole("Instagram (ein Token für alle vier Konten)", ig)
+    g["instagram"] = wiederhole("Instagram (ein Token für alle Konten)", ig)
 
     text = base64.b64encode(json.dumps(g).encode()).decode()
     try:
