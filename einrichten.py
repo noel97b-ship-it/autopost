@@ -61,6 +61,15 @@ def google_login(client, scope):
     return t
 
 
+ZWISCHEN = os.path.join(HIER, "geheim_zwischenstand.json")
+
+
+def merken(g):
+    """Hält fertige Anmeldungen fest, damit man nach einem Abbruch nicht von vorn beginnt."""
+    with open(ZWISCHEN, "w", encoding="utf-8") as f:
+        json.dump(g, f)
+
+
 def wiederhole(titel, tu):
     while True:
         print(f"\n=== {titel} ===")
@@ -69,7 +78,7 @@ def wiederhole(titel, tu):
         except (RuntimeError, OSError, KeyError) as e:
             print(f"Hat nicht geklappt: {e}")
             if input("Nochmal versuchen? (j/n) ").strip().lower() != "j":
-                sys.exit("Abgebrochen. Es wurde nichts gespeichert.")
+                sys.exit("Abgebrochen. Beim nächsten Start geht es hier weiter.")
 
 
 def finde_client():
@@ -95,13 +104,24 @@ def main():
 
     g = {"client_id": client["client_id"], "client_secret": client["client_secret"],
          "youtube": {}}
+    if os.path.exists(ZWISCHEN):
+        with open(ZWISCHEN, encoding="utf-8") as f:
+            alt = json.load(f)
+        if alt.get("client_id") == g["client_id"]:
+            g = alt
+            print("Ich mache da weiter, wo du aufgehört hast.")
 
     def drive():
         input("Enter drücken, dann im Browser das Google-Konto wählen, in dem dein Drive liegt.")
         return google_login(client, DRIVE)["refresh_token"]
-    g["drive"] = wiederhole("Google Drive", drive)
+    if "drive" not in g:
+        g["drive"] = wiederhole("Google Drive (1 von 6)", drive)
+        merken(g)
 
-    for k in kanaele:
+    for nr, k in enumerate(kanaele, 2):
+        if k["name"] in g["youtube"]:
+            continue
+
         def yt():
             input(f"Enter drücken, dann im Browser den YouTube-Kanal {k['name']} wählen.")
             t = google_login(client, YT)
@@ -113,10 +133,14 @@ def main():
                                    f"gebraucht wird {k['name']}.")
             print("Passt.")
             return t["refresh_token"]
-        g["youtube"][k["name"]] = wiederhole(f"YouTube: {k['name']}", yt)
+        g["youtube"][k["name"]] = wiederhole(f"YouTube: {k['name']} ({nr} von 6)", yt)
+        merken(g)
 
     def ig():
-        t = getpass.getpass("Meta-Zugriffstoken einfügen (Rechtsklick, bleibt unsichtbar), dann Enter: ").strip()
+        t = getpass.getpass("Meta-Token kopieren, hier Rechtsklick, dann Enter (bleibt unsichtbar): ").strip()
+        if len(t) < 50:
+            raise RuntimeError(f"Es kamen nur {len(t)} Zeichen an. Bitte den ganzen Token kopieren.")
+        print(f"{len(t)} Zeichen angekommen, ich prüfe sie …")
         for k in kanaele:
             if not k["instagram_id"]:
                 print(f"{k['name']}: noch nicht mit Meta verbunden, wird übersprungen.")
@@ -126,19 +150,26 @@ def main():
                 raise RuntimeError(f"Die ID von {k['name']} gehört zu @{r['username']}.")
             print(f"@{r['username']} passt.")
         return t
-    g["instagram"] = wiederhole("Instagram (ein Token für alle Konten)", ig)
+    if "instagram" not in g:
+        g["instagram"] = wiederhole("Instagram-Token (6 von 6)", ig)
+        merken(g)
 
     text = base64.b64encode(json.dumps(g).encode()).decode()
-    try:
-        subprocess.run(["clip"], input=text.encode("ascii"), check=True)
-    except (OSError, subprocess.CalledProcessError):
-        pfad = os.path.join(HIER, "geheim.txt")
-        with open(pfad, "w") as f:
-            f.write(text)
-        print(f"\nZwischenablage ging nicht. Der Text steht in {pfad}. Nach dem Einfügen löschen.")
-    else:
-        print("\nFertig. Der Text ist jetzt in der Zwischenablage.")
-    print("Bei GitHub als Secret AUTOPOST_GEHEIM einfügen. Nie in einen Chat kopieren.")
+    while True:
+        try:
+            subprocess.run(["clip"], input=text.encode("ascii"), check=True)
+        except (OSError, subprocess.CalledProcessError):
+            with open(os.path.join(HIER, "geheim.txt"), "w") as f:
+                f.write(text)
+            print("\nDer Text steht in geheim.txt in diesem Ordner. Nach dem Einfügen löschen.")
+        else:
+            print(f"\nFERTIG. Der Text ({len(text)} Zeichen) ist kopiert.")
+        print("Jetzt bei GitHub: Name AUTOPOST_GEHEIM, bei Secret Strg+V, dann Add secret.")
+        print("Nie in einen Chat kopieren.")
+        a = input("\nEnter = Text nochmal kopieren.  Tippe  fertig  + Enter, wenn er bei GitHub ist: ")
+        if a.strip().lower() == "fertig":
+            os.remove(ZWISCHEN)
+            return
 
 
 if __name__ == "__main__":

@@ -85,7 +85,7 @@ SCHRITT 4 – Alles verbinden
  3. Den Anweisungen folgen: 1x Drive, 4x YouTube-Kanal wählen, 1x Meta-Token einfügen
     Kommt „Google hat diese App nicht überprüft“: „Erweitert“ → „AutoPost
     öffnen“. Das ist deine eigene App. Alle Häkchen setzen.
- 4. Am Ende liegt ein langer Text in der Zwischenablage
+ 4. Am Ende ist ein langer Text kopiert, ENTER kopiert ihn nochmal
  5. GitHub → autopost → Settings → Secrets and variables → Actions →
     „New repository secret“ → Name AUTOPOST_GEHEIM → einfügen → Add secret
  6. Die client_secret-Datei in den Passwort-Manager legen und danach löschen
