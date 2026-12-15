@@ -1,7 +1,7 @@
 """Einmal auf dem PC ausführen. Sammelt die Anmeldungen und erzeugt daraus EINEN Text
 für das GitHub-Secret AUTOPOST_GEHEIM. Braucht nur Python, keine Zusatzpakete.
 
-Vorher in denselben Ordner legen: die JSON-Datei aus der Google Cloud (client_secret….json).
+Die JSON-Datei aus der Google Cloud (client_secret….json) darf in „Downloads“ liegen.
 """
 import base64, getpass, glob, hashlib, http.server, json, os, secrets, subprocess, sys
 import urllib.error, urllib.parse, urllib.request, webbrowser
@@ -72,16 +72,26 @@ def wiederhole(titel, tu):
                 sys.exit("Abgebrochen. Es wurde nichts gespeichert.")
 
 
+def finde_client():
+    """Sucht die JSON-Datei des Google-Projekts AutoPost hier und in den Downloads."""
+    for ordner in (HIER, os.path.dirname(HIER), os.path.join(os.path.expanduser("~"), "Downloads")):
+        for pfad in glob.glob(os.path.join(glob.escape(ordner), "client_secret*.json")):
+            try:
+                with open(pfad, encoding="utf-8") as f:
+                    c = json.load(f).get("installed", {})
+            except (OSError, ValueError):
+                continue
+            if c.get("project_id") == "autopost-517817":
+                return c
+    return None
+
+
 def main():
     with open(os.path.join(HIER, "kanaele.json"), encoding="utf-8") as f:
         kanaele = json.load(f)["kanaele"]
-    dateien = glob.glob(os.path.join(HIER, "client_secret*.json"))
-    if len(dateien) != 1:
-        sys.exit("Bitte genau eine client_secret….json aus der Google Cloud in diesen Ordner legen.")
-    with open(dateien[0], encoding="utf-8") as f:
-        client = json.load(f).get("installed")
+    client = finde_client()
     if not client:
-        sys.exit("Falscher Typ: In der Google Cloud bitte „Desktop-App“ wählen.")
+        sys.exit("Die Datei client_secret….json von Google fehlt. Sie muss in „Downloads“ oder in diesem Ordner liegen.")
 
     g = {"client_id": client["client_id"], "client_secret": client["client_secret"],
          "youtube": {}}
@@ -106,7 +116,7 @@ def main():
         g["youtube"][k["name"]] = wiederhole(f"YouTube: {k['name']}", yt)
 
     def ig():
-        t = getpass.getpass("Meta-Zugriffstoken einfügen (bleibt unsichtbar) + Enter: ").strip()
+        t = getpass.getpass("Meta-Zugriffstoken einfügen (Rechtsklick, bleibt unsichtbar), dann Enter: ").strip()
         for k in kanaele:
             if not k["instagram_id"]:
                 print(f"{k['name']}: noch nicht mit Meta verbunden, wird übersprungen.")

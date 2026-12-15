@@ -63,7 +63,7 @@ SCHRITT 2 – Google (YouTube und Drive)
  4. „Zielgruppe“ → „App veröffentlichen“ → bestätigen
     WICHTIG: Steht dort „Test“, läuft die Anmeldung nach 7 Tagen ab.
  5. „Clients“ → „Client erstellen“ → Typ „Desktop-App“ → „Erstellen“
- 6. „JSON herunterladen“, Datei in den Ordner AutoPost auf dem PC legen
+ 6. „JSON herunterladen“, die Datei einfach in „Downloads“ lassen
 
 SCHRITT 3 – Meta (Instagram)
  1. developers.facebook.com → App „AutoPost“ mit Anwendungsfall „Messaging und
@@ -80,15 +80,15 @@ SCHRITT 3 – Meta (Instagram)
  Eine App-Prüfung bei Meta ist für eigene Konten nicht nötig.
 
 SCHRITT 4 – Alles verbinden
- 1. Im Ordner AutoPost oben in die Adresszeile „cmd“ tippen, Enter
- 2. python einrichten.py
+ 1. AutoPost_neu.zip entpacken
+ 2. Im Ordner autopost auf START.bat doppelklicken
  3. Den Anweisungen folgen: 1x Drive, 4x YouTube-Kanal wählen, 1x Meta-Token einfügen
     Kommt „Google hat diese App nicht überprüft“: „Erweitert“ → „AutoPost
     öffnen“. Das ist deine eigene App. Alle Häkchen setzen.
  4. Am Ende liegt ein langer Text in der Zwischenablage
  5. GitHub → autopost → Settings → Secrets and variables → Actions →
     „New repository secret“ → Name AUTOPOST_GEHEIM → einfügen → Add secret
- 6. Die client_secret-Datei in den Passwort-Manager legen und im Ordner löschen
+ 6. Die client_secret-Datei in den Passwort-Manager legen und danach löschen
 
 SCHRITT 5 – Testen (postet nichts öffentlich)
  1. GitHub → autopost → Actions → AutoPost → „Run workflow“ → modus: pruefen
