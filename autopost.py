@@ -1,7 +1,7 @@
 """AutoPost: nimmt pro Kanal den nächsten Clip aus Google Drive und postet ihn
 auf Instagram (Reel) und YouTube (Short). Läuft in GitHub Actions.
 
-Modi:  posten | pruefen | youtube_test
+Modi:  posten | pruefen | test
 """
 import base64, csv, datetime as dt, json, os, re, subprocess, sys, time
 from zoneinfo import ZoneInfo
@@ -510,12 +510,16 @@ def pruefen(kanaele, g, drive, wurzel):
     return gut
 
 
-def youtube_test(kanal, g, drive, wurzel):
-    """Lädt den nächsten Clip NICHT GELISTET hoch. Zeigt, ob Google ihn auf privat sperrt."""
+def upload_test(kanal, g, drive, wurzel):
+    """Lädt den nächsten Clip zu Instagram hoch, ohne ihn zu veröffentlichen, und zu YouTube
+    als NICHT GELISTET. Zeigt, ob beide Wege gehen und ob Google das Video auf privat sperrt."""
     frei = drive.ordner("freigegeben", drive.ordner(kanal["name"], wurzel))
     clip = next((d for d in drive.suche(f"'{frei}' in parents") if d["name"].lower().endswith(".mp4")), None)
     if not clip:
         raise Fehler(f"Für den Test muss ein Clip in {kanal['name']}/freigegeben liegen.")
+    token = g["instagram"]
+    ig_vorbereiten(token, ig_konto(token, kanal), drive, clip, "AutoPost Test", kanal.get("ki_inhalt"))
+    print("Instagram: Video hochgeladen und verarbeitet. Es wurde NICHT veröffentlicht.")
     token = google_token(g, g["youtube"][kanal["name"]])
     yt_kanal(token, kanal["youtube"])
     video = drive.lies(clip["id"])
@@ -534,8 +538,8 @@ def youtube_test(kanal, g, drive, wurzel):
 def main(modus="posten", nur=""):
     cfg = lade(os.path.join(HIER, "kanaele.json"), {})
     kanaele = [k for k in cfg["kanaele"] if not nur or k["name"] == nur]
-    if modus == "youtube_test" and len(kanaele) != 1:
-        raise Fehler("Für den YouTube-Test bitte genau einen Kanal auswählen.")
+    if modus == "test" and len(kanaele) != 1:
+        raise Fehler("Für den Test bitte genau einen Kanal auswählen.")
     g = lade_geheim()
     stand = lade(STAND, {})
     gut = True
@@ -550,8 +554,8 @@ def main(modus="posten", nur=""):
     wurzel = drive.ordner(cfg["ordner"], "root")
     if modus == "pruefen":
         return pruefen(kanaele, g, drive, wurzel)
-    if modus == "youtube_test":
-        return youtube_test(kanaele[0], g, drive, wurzel)
+    if modus == "test":
+        return upload_test(kanaele[0], g, drive, wurzel)
 
     for k in sorted(kanaele, key=lambda k: termin(k, jetzt().date())):
         try:
