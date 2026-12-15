@@ -1,7 +1,7 @@
 name: AutoPost
 on:
   schedule:
-    # Start je 8 Min. vor dem Termin, dazu ein zweiter Lauf als Absicherung
+    # Berliner Zeit. Start je 8 Min. vor dem Termin, dazu ein zweiter Lauf als Absicherung
     - { cron: "7 12 * * *", timezone: "Europe/Berlin" }      # Amtsdeutsch 12:15
     - { cron: "5 13 * * *", timezone: "Europe/Berlin" }
     - { cron: "52 17 * * 1-5", timezone: "Europe/Berlin" }   # Bremsbereit Mo-Fr 18:00

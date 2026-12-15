@@ -49,7 +49,8 @@ Menünamen bei Meta und Google können leicht abweichen.
 SCHRITT 1 – GitHub-Ablage
  1. github.com/new öffnen
  2. Repository name: autopost
- 3. „Private“ wählen, sonst nichts ankreuzen
+ 3. „Public“ wählen, sonst nichts ankreuzen. In privaten Gratis-Ablagen startete
+    der Zeitplan im Test nicht. Die Zugänge bleiben trotzdem geheim.
  4. „Create repository“
  5. Claude Bescheid geben, Claude lädt das Programm hoch
 
@@ -98,8 +99,9 @@ SCHRITT 5 – Testen (postet nichts öffentlich)
     Lädt zu Instagram hoch, ohne zu posten, und zu YouTube nicht gelistet.
     Danach das Testvideo in YouTube Studio löschen.
  4. Am nächsten Tag unter Actions nachsehen, ob Läufe mit „Scheduled“ da sind.
-    Fehlen sie, Claude Bescheid geben: Es gibt Berichte, dass GitHub
-    Zeitpläne in privaten Gratis-Ablagen nicht startet.
+
+WICHTIG: Diese Ablage ist öffentlich. Nie Passwörter, Tokens oder die Datei
+client_secret hier hochladen. Zugänge gehören nur in das Secret AUTOPOST_GEHEIM.
 
 ======================================================================
 C) WENN ETWAS NICHT KLAPPT
